@@ -7,6 +7,7 @@
 	order request_header before cache
 	order cache before rewrite
 	order rate_limit before basicauth
+	order respond before handle
 
 	storage redis {
 		address "{$REDIS_HOST}"
@@ -126,34 +127,203 @@ https:// {
 		body "ok"
 	}
 
-	encode zstd gzip
-
-	cache
-
-	# Pre-production edge routing for *.test.dhimora.com
-	@preprod host *.test.dhimora.com
-	reverse_proxy @preprod https://dhimora-echo-ecommerce-test.fly.dev {
-		header_up Host dhimora-echo-ecommerce-test.fly.dev
-		header_up X-Tenant-Domain {host}
-		header_up X-Forwarded-Proto https
-		header_up X-Real-IP {remote_host}
-
-		header_down Vary "rsc, Accept-Encoding"
-		header_down -Via
-		header_down X-Powered-By "Dhimora Echo"
-		header_down X-Dhimora-Edge "sin-01-test"
+	# Cookie classes (Caddyfile.local of the edge branch, "What the cache guarantees").
+	# Identity: the app session token (dhimora-echo application/runtime/session.ts) and the next-auth/authjs session
+	# cookies, with or without __Secure-/__Host-, plus the login-flow secrets. A name counts only at the start of a
+	# cookie pair. Other app cookies (__drk__csrf_token, __drk__callback_url, __drk_session_id, __drk_tenant,
+	# __drk_store, __drk__app_config) are not identity: the storefront HTML does not read them.
+	@anonymous {
+		not header_regexp identity Cookie `(^|;\s*)(__drk__session_token|(__Secure-|__Host-)?(next-auth|authjs)\.(session-token|pkce\.code_verifier|state|nonce)|__drk_pkce_code_verifier|__drk_state|__drk_nonce)=`
+		not header Authorization *
 	}
 
-	# Production edge routing default
-	reverse_proxy {$UPSTREAM_URL:https://dhimora-echo-ecommerce.fly.dev} {
-		header_up Host {$UPSTREAM_HOST:dhimora-echo-ecommerce.fly.dev}
-		header_up X-Tenant-Domain {host}
-		header_up X-Forwarded-Proto https
-		header_up X-Real-IP {remote_host}
+	# Storefront page routes only: non-identity cookies are removed before the cache lookup and before origin.
+	@stripCookie {
+		header Cookie *
+		not header_regexp identity Cookie `(^|;\s*)(__drk__session_token|(__Secure-|__Host-)?(next-auth|authjs)\.(session-token|pkce\.code_verifier|state|nonce)|__drk_pkce_code_verifier|__drk_state|__drk_nonce)=`
+		not header Authorization *
+		not path /api /api/* /auth /auth/* /account /account/* /checkout /checkout/* /_next /_next/* /__cache*
+	}
 
-		header_down Vary "rsc, Accept-Encoding"
-		header_down -Via
-		header_down X-Powered-By "Dhimora Echo"
-		header_down X-Dhimora-Edge "sin-01"
+	# Build assets: one shared entry per file, host-free key. Preprod hosts are excluded (their own upstream).
+	@sharedAsset {
+		path_regexp sharedAsset "^/_next/static/([]A-Za-z0-9_@+~()[-][]A-Za-z0-9_@+~()[.,-]*/)*[]A-Za-z0-9_@+~()[-][]A-Za-z0-9_@+~()[.,-]*$"
+		not host *.test.dhimora.com
+	}
+	handle @sharedAsset {
+		cache {
+			key {
+				disable_host
+			}
+		}
+
+		encode zstd gzip
+
+		reverse_proxy {$UPSTREAM_URL:https://dhimora-echo-ecommerce.fly.dev} {
+			header_up Host {$UPSTREAM_HOST:dhimora-echo-ecommerce.fly.dev}
+			header_up X-Tenant-Domain {host}
+			header_up X-Forwarded-Proto https
+			header_up X-Real-IP {remote_host}
+
+			header_down Vary "rsc, Accept-Encoding"
+			header_down -Via
+			header_down X-Powered-By "Dhimora Echo"
+			header_down X-Dhimora-Edge "sin-01"
+
+			# Build assets never set cookies. A Set-Cookie stored in the shared entry would reach every store.
+			header_down -Set-Cookie
+
+			@notOK status 3xx 4xx 5xx 201 202 203 204 205 206
+			handle_response @notOK {
+				header >Cache-Control "no-store"
+				copy_response
+			}
+		}
+	}
+
+	# Image optimizer: one shared entry per (url, w, q, Accept), host-free key, GET/HEAD, absolute https first url, w.
+	@sharedImage {
+		path /_next/image
+		method GET HEAD
+		not host *.test.dhimora.com
+		expression `{http.request.uri.query.url}.startsWith("https://") && {http.request.uri.query.w} != ""`
+	}
+	handle @sharedImage {
+		cache {
+			key {
+				disable_host
+			}
+			max_cacheable_body_bytes 1000000
+		}
+
+		reverse_proxy {$UPSTREAM_URL:https://dhimora-echo-ecommerce.fly.dev} {
+			header_up Host {$UPSTREAM_HOST:dhimora-echo-ecommerce.fly.dev}
+			header_up X-Tenant-Domain {host}
+			header_up X-Forwarded-Proto https
+			header_up X-Real-IP {remote_host}
+
+			header_down Vary "Accept"
+			header_down -Via
+			header_down X-Powered-By "Dhimora Echo"
+			header_down X-Dhimora-Edge "sin-01"
+			header_down -Set-Cookie
+			header_down Surrogate-Key "image-shared"
+
+			@notOK status 3xx 4xx 5xx 201 202 203 204 205 206
+			handle_response @notOK {
+				header >Cache-Control "no-store"
+				copy_response
+			}
+		}
+	}
+
+	# Every other /_next/image request: passed through uncached, preprod to its own upstream. Errors are no-store.
+	@imagePath path /_next/image
+	handle @imagePath {
+		@preprodImage host *.test.dhimora.com
+		reverse_proxy @preprodImage https://dhimora-echo-ecommerce-test.fly.dev {
+			header_up Host dhimora-echo-ecommerce-test.fly.dev
+			header_up X-Tenant-Domain {host}
+			header_up X-Forwarded-Proto https
+			header_up X-Real-IP {remote_host}
+
+			header_down -Via
+			header_down -Set-Cookie
+			header_down X-Powered-By "Dhimora Echo"
+			header_down X-Dhimora-Edge "sin-01-test"
+
+			@notOK status 3xx 4xx 5xx 201 202 203 204 205 206
+			handle_response @notOK {
+				header >Cache-Control "no-store"
+				copy_response
+			}
+		}
+		reverse_proxy {$UPSTREAM_URL:https://dhimora-echo-ecommerce.fly.dev} {
+			header_up Host {$UPSTREAM_HOST:dhimora-echo-ecommerce.fly.dev}
+			header_up X-Tenant-Domain {host}
+			header_up X-Forwarded-Proto https
+			header_up X-Real-IP {remote_host}
+
+			header_down -Via
+			header_down -Set-Cookie
+			header_down X-Powered-By "Dhimora Echo"
+			header_down X-Dhimora-Edge "sin-01"
+
+			@notOK status 3xx 4xx 5xx 201 202 203 204 205 206
+			handle_response @notOK {
+				header >Cache-Control "no-store"
+				copy_response
+			}
+		}
+	}
+
+	# Every other path: the per-host page cache with the cookie guard.
+	handle {
+		request_header @stripCookie -Cookie
+
+		cache @anonymous
+
+		encode zstd gzip
+
+		# Pre-production edge routing for *.test.dhimora.com
+		@preprod host *.test.dhimora.com
+		reverse_proxy @preprod https://dhimora-echo-ecommerce-test.fly.dev {
+			header_up Host dhimora-echo-ecommerce-test.fly.dev
+			header_up X-Tenant-Domain {host}
+			header_up X-Forwarded-Proto https
+			header_up X-Real-IP {remote_host}
+
+			# Keep Next's representation tokens (RSC, router tree, locale) and drop only the host tokens that the cache key
+			# already includes. The fixed "rsc, Accept-Encoding" it replaces let different router trees share one entry.
+			header_down Vary "(?i)(^|, *)host( *, *|$)" "$1"
+			header_down Vary "(?i)(^|, *)x-forwarded-host( *, *|$)" "$1"
+			header_down Vary "(?i)(^|, *)x-tenant-domain( *, *|$)" "$1"
+			header_down Vary ", *$" ""
+			header_down -Via
+			header_down X-Powered-By "Dhimora Echo"
+			header_down X-Dhimora-Edge "sin-01-test"
+
+			@notOK status 201 202 203 204 205 206 3xx 4xx 5xx
+			handle_response @notOK {
+				header >Cache-Control "no-store"
+				copy_response
+			}
+
+			# A response that sets a cookie is never stored (Souin would replay the cookie to every later visitor).
+			@setCookie header Set-Cookie *
+			handle_response @setCookie {
+				header >Cache-Control "private, no-store"
+				copy_response
+			}
+		}
+
+		# Production edge routing default
+		reverse_proxy {$UPSTREAM_URL:https://dhimora-echo-ecommerce.fly.dev} {
+			header_up Host {$UPSTREAM_HOST:dhimora-echo-ecommerce.fly.dev}
+			header_up X-Tenant-Domain {host}
+			header_up X-Forwarded-Proto https
+			header_up X-Real-IP {remote_host}
+
+			# Same Vary normalization as the preprod route above.
+			header_down Vary "(?i)(^|, *)host( *, *|$)" "$1"
+			header_down Vary "(?i)(^|, *)x-forwarded-host( *, *|$)" "$1"
+			header_down Vary "(?i)(^|, *)x-tenant-domain( *, *|$)" "$1"
+			header_down Vary ", *$" ""
+			header_down -Via
+			header_down X-Powered-By "Dhimora Echo"
+			header_down X-Dhimora-Edge "sin-01"
+
+			@notOK status 201 202 203 204 205 206 3xx 4xx 5xx
+			handle_response @notOK {
+				header >Cache-Control "no-store"
+				copy_response
+			}
+
+			@setCookie header Set-Cookie *
+			handle_response @setCookie {
+				header >Cache-Control "private, no-store"
+				copy_response
+			}
+		}
 	}
 }
