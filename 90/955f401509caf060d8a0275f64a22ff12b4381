@@ -1,0 +1,28 @@
+scripts/edge-assets-check.mjs
+  s_3ba843e5ee0b8e::t_955e2c81dc52dc 1-457
+  s_3ba843e5ee0b8e::t_e51302ef1281bc 458-499
+scripts/stub-upstream-assets.mjs
+  s_3ba843e5ee0b8e::t_974bc8c8aab832 1-264
+scripts/edge-assets.sh
+  s_3ba843e5ee0b8e::t_8d4507769cce20 1-140
+Caddyfile.local.assets
+  s_3ba843e5ee0b8e::t_8ac63e8ac2a693 1-131
+README.assets-cache.md
+  s_3ba843e5ee0b8e::t_0cfafe1b4c26bb 1-269
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "90955f401509caf060d8a0275f64a22ff12b4381",
+  "prompts": {},
+  "sessions": {
+    "s_3ba843e5ee0b8e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f9202f6-ab7c-4273-a8f5-52d2b9a98c34",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Jamsjz <gj984233@gmail.com>"
+    }
+  }
+}
