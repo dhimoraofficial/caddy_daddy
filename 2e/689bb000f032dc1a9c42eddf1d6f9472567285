@@ -1,0 +1,58 @@
+scripts/local-edge.sh
+  s_3ba843e5ee0b8e::t_20c516dfac6e49 234-251,259-260,264-265,268
+  s_3ba843e5ee0b8e::t_e1a854b9f8358d 9-11,14
+  s_3ba843e5ee0b8e::t_51c5928debd8a7 261
+  s_3ba843e5ee0b8e::t_9da7a3bdd3b775 12-13
+  s_3ba843e5ee0b8e::t_c44fc0038100d4 262
+scripts/stub-upstream.mjs
+  s_3ba843e5ee0b8e::t_e7ef4238f21880 311-315
+  s_3ba843e5ee0b8e::t_ed85f21136d794 187
+  s_3ba843e5ee0b8e::t_fa1f343e33bf68 209-212,216
+  s_3ba843e5ee0b8e::t_6b39fb248a4a11 247
+  s_3ba843e5ee0b8e::t_a11804d3251036 34-35
+  s_3ba843e5ee0b8e::t_fdfc59ca25b3e0 157-171
+scripts/edge-assets-check.mjs
+  s_3ba843e5ee0b8e::t_24662cd19c31ed 482
+  s_3ba843e5ee0b8e::t_1103bb7aaaca4c 506
+  s_3ba843e5ee0b8e::t_9cbef6eac5af55 474
+  s_3ba843e5ee0b8e::t_6e32d485037405 7-10,15,22-24
+  s_3ba843e5ee0b8e::t_7b4837125d805f 391-404
+scripts/edge-guard-check.mjs
+  s_3ba843e5ee0b8e::t_1b4f6efbebc8ee 40-43
+  s_3ba843e5ee0b8e::t_e1ea019722fb7d 13-15,19-21
+  s_3ba843e5ee0b8e::t_c34ed5edf16e1f 247,250-252
+  s_3ba843e5ee0b8e::t_982cb43a105f17 333-415
+  s_3ba843e5ee0b8e::t_7dc27a47ea24f2 457-458
+scripts/prewarm-images.mjs
+  s_3ba843e5ee0b8e::t_9df39b70ca29e0 1-71,73-143
+  s_3ba843e5ee0b8e::t_3ffb6bf3b17d94 72
+scripts/edge-check.mjs
+  s_3ba843e5ee0b8e::t_bb5877ffbddfa2 473-591
+  s_3ba843e5ee0b8e::t_94557dfccb0925 81-82
+  s_3ba843e5ee0b8e::t_9d4623d78e68ab 213-214
+  s_3ba843e5ee0b8e::t_1dad8f9c271cd8 405
+  s_3ba843e5ee0b8e::t_1ee351568eb886 28-31
+  s_3ba843e5ee0b8e::t_3b5751f8164991 193
+  s_3ba843e5ee0b8e::t_9fa8ee6915f15c 33-34
+  s_3ba843e5ee0b8e::t_f45cf97fc14e6e 464
+  s_3ba843e5ee0b8e::t_6a06c29ec110a5 411
+  s_3ba843e5ee0b8e::t_cabe2ca3d495d9 744-747
+  s_3ba843e5ee0b8e::t_a522aad69d8b3d 457
+  s_3ba843e5ee0b8e::t_b845e0dc45f05e 689
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "2e689bb000f032dc1a9c42eddf1d6f9472567285",
+  "prompts": {},
+  "sessions": {
+    "s_3ba843e5ee0b8e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f9202f6-ab7c-4273-a8f5-52d2b9a98c34",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Jamsjz <gj984233@gmail.com>"
+    }
+  }
+}
