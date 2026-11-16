@@ -1,0 +1,40 @@
+EDGE-REVIEW.md
+  s_240d20ebc7702a::t_e7a6fc57b35688 63-64
+  s_240d20ebc7702a::t_6556d06f514c3e 1-62,65-84
+README.md
+  s_240d20ebc7702a::t_6556d06f514c3e 7-9
+Caddyfile
+  s_240d20ebc7702a::t_7d75cec3cc8906 1,43,53,56,58-59,89-90,130-131,137-138
+  s_240d20ebc7702a::t_589364ea5a7241 153,183
+  s_240d20ebc7702a::t_73ba833233d6ba 125-129,132-133,143-148,152,154-163,173-178,182,184-193
+  s_240d20ebc7702a::t_f1c3f3ef249dd5 18-21,113-117
+scripts/stub-upstream.mjs
+  s_240d20ebc7702a::t_8b9ac96e26a482 90-101
+  s_240d20ebc7702a::t_c8829c02f958db 3
+  s_240d20ebc7702a::t_73ba833233d6ba 1-2,4-89,102-414
+scripts/check-production-edge.py
+  s_240d20ebc7702a::t_8b9ac96e26a482 103-108,123
+  s_240d20ebc7702a::t_a9a59d7bf99902 1-18,20-102,109-122,124-161,163-180,187-202
+  s_240d20ebc7702a::t_c8829c02f958db 19,162,181-186
+.gitignore
+  s_240d20ebc7702a::t_8b9ac96e26a482 17
+scripts/edge-check.mjs
+  s_240d20ebc7702a::t_73ba833233d6ba 1-2,4-6,8,10-24,29-597,599-628
+  s_240d20ebc7702a::t_c8829c02f958db 3,7,9,25-28,598
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "7dedab02d04a0347aee1f068f9d481a99669f8df",
+  "prompts": {},
+  "sessions": {
+    "s_240d20ebc7702a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1e695-5f0a-7742-9b21-3b7b65f5a7a5",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Jamsjz <gj984233@gmail.com>"
+    }
+  }
+}
