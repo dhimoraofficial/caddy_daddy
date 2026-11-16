@@ -1,0 +1,38 @@
+scripts/stub-upstream.mjs
+  s_3ba843e5ee0b8e::t_dfe7204f1d6f1f 93-95,97-101,103
+  s_3ba843e5ee0b8e::t_104a285ddaf229 90,92
+  s_3ba843e5ee0b8e::t_bb65225065fccc 159
+  s_3ba843e5ee0b8e::t_424e53ad05c95a 1-80,84-89,91,96,102,104-158,160-169
+  s_3ba843e5ee0b8e::t_9415a11c1a36d6 81-83
+scripts/local-edge.sh
+  s_3ba843e5ee0b8e::t_3a078c12a1113d 1-236
+scripts/edge-check.mjs
+  s_3ba843e5ee0b8e::t_aa95754fe34e4c 1-32,34-115,119-243,249-463
+  s_3ba843e5ee0b8e::t_fca0486ad804c5 116-118
+  s_3ba843e5ee0b8e::t_439249b1187c9f 33
+  s_3ba843e5ee0b8e::t_c4b69e60017137 244-248
+Caddyfile.local
+  s_3ba843e5ee0b8e::t_2f1cf37518c8ef 2-11,16-44,48-84
+  s_3ba843e5ee0b8e::t_fa223113699a80 12-15
+  s_3ba843e5ee0b8e::t_91fe73ed06cd95 45-47
+  s_3ba843e5ee0b8e::t_ac626fa7a243ab 1
+README.local-edge.md
+  s_3ba843e5ee0b8e::t_bcd5214e8eccd7 1-12,14-139
+  s_3ba843e5ee0b8e::t_ba8a201435d2ca 13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "8a89f62794d42585eeb649d29588a39f726cbfb8",
+  "prompts": {},
+  "sessions": {
+    "s_3ba843e5ee0b8e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f9202f6-ab7c-4273-a8f5-52d2b9a98c34",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Jamsjz <gj984233@gmail.com>"
+    }
+  }
+}
