@@ -1,0 +1,29 @@
+README.local-edge.md
+  s_3ba843e5ee0b8e::t_179af121145d38 119-120
+  s_3ba843e5ee0b8e::t_8d3008189f330a 159-177,180-192
+  s_3ba843e5ee0b8e::t_80e15056a15fc7 178-179
+  s_3ba843e5ee0b8e::t_0dcce7e6e37bdd 90-97
+  s_3ba843e5ee0b8e::t_59189de3a595d9 11,13-17
+  s_3ba843e5ee0b8e::t_7f3eaf56e3a208 43-45
+Caddyfile.local
+  s_3ba843e5ee0b8e::t_1979f8dd2f6942 4-15,19,38,83-87,89-108,110-114,117-136,138-157,160-181,183-204,206-247
+  s_3ba843e5ee0b8e::t_e93b04da4473ee 182
+  s_3ba843e5ee0b8e::t_66f283cdcea478 158-159
+  s_3ba843e5ee0b8e::t_4805648b7e38f1 137,205
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "18255d88d41391c1ce6efaf2c95840ccd3e306e8",
+  "prompts": {},
+  "sessions": {
+    "s_3ba843e5ee0b8e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f9202f6-ab7c-4273-a8f5-52d2b9a98c34",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Jamsjz <gj984233@gmail.com>"
+    }
+  }
+}
