@@ -1,0 +1,60 @@
+scripts/local-edge.sh
+  s_ade7db6f24a637::t_f905cbbc9ec3ba 9-10,239-240,243,247-248
+  s_3ba843e5ee0b8e::t_1499158e8ca8b6 5,11,14-26,30,32-36,39,107-109,114-118,126,129-130,138,143,147-150,161,204,207,234,237-238,244-246,261
+scripts/edge-guard-check.mjs
+  s_3ba843e5ee0b8e::t_24a398a41439aa 1-212,215,217-219,221-234,237-238,240-246,249-251,254-255,259-285,287-289,291-293,295,297-373
+  s_3ba843e5ee0b8e::t_483bb4d7b97215 247-248,252-253,256-258
+  s_3ba843e5ee0b8e::t_0aa6c397d0c8a2 235-236,239
+  s_3ba843e5ee0b8e::t_55f285ef7879b8 286,290,294,296
+  s_3ba843e5ee0b8e::t_f2ed199dd7a14d 213-214,216,220
+README.local-edge.md
+  s_ade7db6f24a637::t_238c3d1da10a13 99-101,103,105,107-109,111-113,125-129,138,142,146-147
+  s_ade7db6f24a637::t_4cdace415f36c7 69,73-74,76-79,87-88
+  s_ade7db6f24a637::t_68e168fcc9a3d8 4-5,11,13,21,23-27,39-41,43-44,50
+Caddyfile
+  s_ade7db6f24a637::t_64d06169d193a0 131-137,147-148,156-158,160-164,166-167,177-178,186-188,190-194,196-197
+  s_ade7db6f24a637::t_d1482181c054b4 159,165,189,195
+  s_ade7db6f24a637::t_1e7bbec9e07bfc 149-152,179-182
+scripts/stub-upstream.mjs
+  s_ade7db6f24a637::t_283cd6deb5474e 32,182-183
+  s_3ba843e5ee0b8e::t_80d6f943319d16 4,11-14,16-17,19-24,29,33-43,67-77,92-121,124-137,208-254,257-326,335-340,345-346,348-349,351-352,366,372-373,376-390
+  s_ade7db6f24a637::t_0de45f36cde6be 78-89,156,165,184,190-191,202
+  s_ade7db6f24a637::t_c119f86263644e 158
+Caddyfile.local
+  s_ade7db6f24a637::t_d56a5bed9e01ac 98,104
+  s_ade7db6f24a637::t_daeb2ea053c468 1,9-10,19
+  s_ade7db6f24a637::t_444fa642c39248 13,22,46,72-74,77-78,86-87,95-97,99-101,103,105-106
+  s_ade7db6f24a637::t_a664566100b74f 75-76
+  s_ade7db6f24a637::t_67130565eb378a 88-91
+  s_ade7db6f24a637::t_501c4870b1cfae 102
+scripts/edge-check.mjs
+  s_ade7db6f24a637::t_308ae6c7b3e250 187-188,191-194
+  s_ade7db6f24a637::t_77dc68e6254441 302-315
+  s_3ba843e5ee0b8e::t_d5b2c6cf1a725c 7-10,20-22,27,74,78,199-200,209-210,214-216,347-348,350,362-367,372-444,562,616
+  s_ade7db6f24a637::t_45f03592fb70d8 262,278,285-301,463-483,617
+  s_ade7db6f24a637::t_4a62dcd93b8425 445-462
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "fd63067646270f973426009b0415d19893e3edee",
+  "prompts": {},
+  "sessions": {
+    "s_3ba843e5ee0b8e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f9202f6-ab7c-4273-a8f5-52d2b9a98c34",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Jamsjz <gj984233@gmail.com>"
+    },
+    "s_ade7db6f24a637": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1e287-ef88-7543-abe3-7b2affe9fe5c",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "Jamsjz <gj984233@gmail.com>"
+    }
+  }
+}
