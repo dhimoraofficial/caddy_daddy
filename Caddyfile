@@ -131,9 +131,12 @@ https:// {
 
 	# Cookie and Authorization requests bypass shared storage. Unknown cookies bypass too so new personalization
 	# remains private without creating per-cookie cache keys.
+	# AI agents asking for a page as Markdown (Accept: text/markdown) bypass the cache: the key has no Accept, so a
+	# cached HTML page would answer them, and the storefront answers them at the page URL with private, no-store.
 	@anonymous {
 		header !Cookie
 		header !Authorization
+		not header Accept *text/markdown*
 		method GET HEAD
 		not path /api /api/* /auth /auth/* /account /account/* /checkout /checkout/* /health /__cache*
 	}

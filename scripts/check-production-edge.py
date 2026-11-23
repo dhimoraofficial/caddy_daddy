@@ -104,6 +104,11 @@ def extra_checks():
         assert_safe(status == 200 and body == b"", "HEAD returns headers without a body")
         _, headers, body = request(edge, "/category/shoes", headers={"Host": host})
         assert_safe("; hit;" in headers.get("cache-status", "") and len(body) > 0, "HEAD cannot replace the cached GET body")
+        for accept in ("text/markdown", "text/markdown, text/html;q=0.9"):
+            _, headers, body = request(edge, "/category/shoes", headers={"Host": host, "Accept": accept})
+            assert_safe("cache-status" not in headers and len(body) > 0, f"{host} sends Accept: {accept} past the page cache")
+        _, headers, _ = request(edge, "/category/shoes", headers={"Host": host, "Accept": "text/html,*/*;q=0.8"})
+        assert_safe("; hit;" in headers.get("cache-status", ""), f"{host} still serves browsers the cached page")
         _, headers, _ = request(edge, "/category/shoes", "POST", {"Host": host})
         assert_safe("cache-status" not in headers, "POST bypasses the page cache")
         for header in (
