@@ -111,11 +111,11 @@ def extra_checks():
         assert_safe("; hit;" in headers.get("cache-status", ""), f"{host} still serves browsers the cached page")
         _, headers, _ = request(edge, "/category/shoes", "POST", {"Host": host})
         assert_safe("cache-status" not in headers, "POST bypasses the page cache")
+        # Only the sign-in session (and Authorization) personalizes a page: those requests bypass shared storage
         for header in (
-            {"Cookie": "unknown-personalization=visitor"},
+            {"Cookie": "__drk__session_token=visitor"},
             {"Cookie": "__drk__session_token.0=visitor; __drk__session_token.1=secret"},
-            {"Cookie": "__Secure-next-auth.session-token.0=visitor"},
-            {"Cookie": "__drk_session_id=visitor"},
+            {"Cookie": "_ga=GA1.1.1; __Secure-next-auth.session-token.0=visitor"},
             {"Authorization": "Bearer visitor"},
         ):
             _, headers, body = request(edge, "/category/shoes", headers={"Host": host, **header})
@@ -125,6 +125,21 @@ def extra_checks():
         _, headers, body = request(edge, "/category/shoes", headers={"Host": host})
         assert_safe("; hit;" in headers.get("cache-status", "") and b"visitor" not in body,
                     "personalized requests leave the public entry unchanged")
+        # Analytics, chat and unknown cookies do not personalize a storefront page (the storefront never reads
+        # them while rendering): the shared page is served, and the cookies are stripped before the origin, so a
+        # cold render can never store a visitor's value either
+        for header in (
+            {"Cookie": "_ga=GA1.3.visitor"},
+            {"Cookie": "__drk_session_id=visitor"},
+            {"Cookie": "unknown-personalization=visitor; wp-settings-1=visitor"},
+        ):
+            name = next(iter(header.values())).split("=")[0]
+            _, headers, body = request(edge, "/category/shoes", headers={"Host": host, **header})
+            assert_safe("; hit;" in headers.get("cache-status", "") and b"visitor" not in body,
+                        f"{host} serves the shared page to a visitor carrying {name}")
+            assert_safe("no-store" not in headers.get("cache-control", ""), f"{name} leaves the page cacheable downstream")
+            _, headers, body = request(edge, "/", headers={"Host": host, **header})
+            assert_safe(b"visitor" not in body, f"{host} never sends {name} to the origin for a cached page")
         for path in ("/private-leak", "/error-404", "/error-504", "/partial-content", "/redirect-page"):
             responses = [request(edge, path, headers={"Host": host}) for _ in range(2)]
             assert_safe(all("no-store" in h.get("cache-control", "") and "hit" not in h.get("cache-status", "")

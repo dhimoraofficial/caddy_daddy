@@ -183,7 +183,7 @@ async function groupCaching() {
 }
 
 async function groupSharedHtml({ a1 }) {
-  const b1 = await edge(TA, '/', { Cookie: `session=${SESSION}` });
+  const b1 = await edge(TA, '/', { Cookie: `__drk__session_token=${SESSION}` });
   const r = await stubRenders(TA, '/');
   const b2 = await edge(TA, '/');
   const r2 = await stubRenders(TA, '/');
@@ -447,19 +447,30 @@ async function groupCookiePolicy() {
 
   const publicPath = '/category/shoes';
   const publicWarm = await edge(TC, publicPath);
-  const withSession = await edge(TC, publicPath, { Cookie: `session=${SESSION}; unknown-preference=blue` });
+  const withSession = await edge(TC, publicPath, { Cookie: `__drk__session_token=${SESSION}; unknown-preference=blue` });
+  // Analytics and tracking cookies do not personalize a page: the warm shared page answers, and the cookies are
+  // stripped before the origin, so no visitor value reaches the page or the cache
+  const withTracking = await edge(TC, publicPath, { Cookie: `_ga=${SESSION}; __drk_session_id=${SESSION}` });
   const withAuthorization = await edge(TC, publicPath, { Authorization: `Bearer ${SESSION}` });
   const publicAfter = await edge(TC, publicPath);
   check(
     'cv1',
     cacheOf(publicWarm).state === 'MISS' && cacheOf(withSession).state !== 'HIT' &&
       cacheOf(withAuthorization).state !== 'HIT' && cacheOf(publicAfter).state === 'HIT' &&
-      withSession.text.includes(`session=${SESSION}`) && withSession.text.includes('unknown-preference=blue') &&
+      withSession.text.includes(`__drk__session_token=${SESSION}`) && withSession.text.includes('unknown-preference=blue') &&
       withAuthorization.text.includes(`Bearer ${SESSION}`) && !publicAfter.text.includes(SESSION),
-    'cookie and Authorization requests bypass shared storage; the warm anonymous page still hits without visitor data',
+    'session-cookie and Authorization requests bypass shared storage; the warm anonymous page still hits without visitor data',
     'states ' + cacheOf(publicWarm).state + '/' + cacheOf(withSession).state + '/' +
       cacheOf(withAuthorization).state + '/' + cacheOf(publicAfter).state +
       ', visitor data leaked to anonymous=' + publicAfter.text.includes(SESSION),
+  );
+  check(
+    'cv2',
+    cacheOf(withTracking).state === 'HIT' && !withTracking.text.includes(SESSION) &&
+      !/no-store/.test(withTracking.headers['cache-control'] ?? ''),
+    'analytics and tracking cookies get the shared cached page, without their values, and stay cacheable downstream',
+    'tracking-cookie state ' + cacheOf(withTracking).state + ', value echoed=' + withTracking.text.includes(SESSION) +
+      ', Cache-Control "' + (withTracking.headers['cache-control'] ?? '') + '"',
   );
 }
 

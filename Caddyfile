@@ -118,8 +118,10 @@ https:// {
 		X-Powered-By "Dhimora Echo"
 	}
 	# Also protect downstream browser/CDN caches when the origin labels a personalized page public.
-	@withCookie header Cookie *
-	header @withCookie >Cache-Control "private, no-store"
+	# Only the sign-in session personalizes a storefront page; analytics, chat and leftover cookies do not
+	# (the storefront never reads them while rendering), so they no longer make every page private.
+	@withSession header_regexp Cookie (^|;\s*)(__Secure-|__Host-)?(__drk__session_token|next-auth\.session-token)(\.\d+)?=
+	header @withSession >Cache-Control "private, no-store"
 	@withAuthorization header Authorization *
 	header @withAuthorization >Cache-Control "private, no-store"
 
@@ -129,18 +131,21 @@ https:// {
 
 	encode zstd gzip
 
-	# Cookie and Authorization requests bypass shared storage. Unknown cookies bypass too so new personalization
-	# remains private without creating per-cookie cache keys.
+	# Signed-in (session cookie) and Authorization requests bypass shared storage. Every other cookie is removed
+	# before the request reaches the cache and the origin (request_header below), so a cached page can never be
+	# rendered from a visitor's cookie. A new cookie that must personalize server HTML has to be added to the
+	# session pattern here, in @withSession, and in the storefront's isPersonalized check.
 	# AI agents asking for a page as Markdown (Accept: text/markdown) bypass the cache: the key has no Accept, so a
 	# cached HTML page would answer them, and the storefront answers them at the page URL with private, no-store.
 	@anonymous {
-		header !Cookie
+		not header_regexp Cookie (^|;\s*)(__Secure-|__Host-)?(__drk__session_token|next-auth\.session-token)(\.\d+)?=
 		header !Authorization
 		not header Accept *text/markdown*
 		method GET HEAD
 		not path /api /api/* /auth /auth/* /account /account/* /checkout /checkout/* /health /__cache*
 	}
 	cache @anonymous
+	request_header @anonymous -Cookie
 
 	# Pre-production edge routing for *.test.dhimora.com
 	@preprod host *.test.dhimora.com
