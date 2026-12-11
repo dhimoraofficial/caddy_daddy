@@ -124,6 +124,15 @@ def extra_checks():
             responses = [request(edge, path, headers={"Host": host}) for _ in range(2)]
             assert_safe(all("no-store" in h.get("cache-control", "") and "hit" not in h.get("cache-status", "")
                             for _, h, _ in responses), f"{host} does not store {path}")
+        css = "/api/cms/tenant/store/css/" + "c" * 64 + ".css"
+        request(edge, css, headers={"Host": host})
+        _, headers, _ = request(edge, css, headers={"Host": host})
+        assert_safe("; hit;" in headers.get("cache-status", "") and "surrogate-key" not in headers
+                    and headers.get("cache-control") == "public, max-age=31536000, immutable",
+                    f"{host} stores the hashed CMS stylesheet and keeps it immutable")
+        _, headers, _ = request(edge, css.replace("/css/", "/decoy/"), headers={"Host": host})
+        _, headers, _ = request(edge, css.replace("/css/", "/decoy/"), headers={"Host": host})
+        assert_safe("hit" not in headers.get("cache-status", ""), f"{host} still never stores other /api/cms paths")
         for path in ("/api", "/auth", "/account", "/checkout", "/api/cart"):
             _, headers, _ = request(edge, path, headers={"Host": host})
             assert_safe("cache-status" not in headers, f"sensitive route {path} bypasses cache entirely")

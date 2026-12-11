@@ -20,6 +20,8 @@
  *    route /_next/data/... (the asset checks; see README.assets-cache.md).
  *  - "/_next/image": image optimizer. The bytes depend only on url, w, q and the Accept header (avif, webp or
  *    jpeg), like Next.js. Cache-Control is "public, max-age=<minimumCacheTTL>, must-revalidate" and Vary: Accept.
+ *  - "/api/cms/<tenant>/<store>/css/<hash>.css": immutable combined CMS stylesheet with a strong ETag (304 support);
+ *    ".../decoy/<hash>.css" looks identical but is not a stylesheet route and must never be cached.
  *  - "/__control/*": bump the page version, reset state, read state and the last request seen, and arm a
  *    one-off 504 for an image width (POST /__control/image-504-once?w=<width>).
  */
@@ -266,6 +268,32 @@ function serveAsset(res, path) {
   res.end(cfg.body);
 }
 
+// Combined CMS stylesheet, like Echo's /api/cms/<tenant>/<store>/css/<hash>[.<hash>...].css: immutable, strong
+// ETag (the hash), 304 on a matching If-None-Match, Next-style Vary, no Surrogate-Key. Any other /api/cms/** path is
+// an equally "immutable"-looking decoy that the edge must never store.
+const CMS_ASSET = /^\/api\/cms\/([A-Za-z0-9_-]+)\/([A-Za-z0-9_-]+)\/(css|decoy)\/([a-f0-9]{64}(?:\.[a-f0-9]{64})*)\.css$/;
+function serveCmsCss(req, res, match) {
+  const [, tenantId, storeId, kind, hash] = match;
+  const key = `${req.url.split('?')[0]}`;
+  state.assetHits[key] = (state.assetHits[key] || 0) + 1;
+  const etag = `"${hash}"`;
+  const headers = {
+    'Cache-Control': IMMUTABLE_CACHE_CONTROL,
+    'Content-Type': 'text/css; charset=utf-8',
+    ETag: etag,
+    Vary: STOREFRONT_VARY.replace(/^Host, X-Forwarded-Host, x-tenant-domain, /, ''),
+    'X-Content-Type-Options': 'nosniff',
+  };
+  if (kind === 'decoy') headers['Surrogate-Key'] = `store:${storeId}`;
+  if ((req.headers['if-none-match'] || '').split(',').map((v) => v.trim()).includes(etag)) {
+    res.writeHead(304, headers);
+    return res.end();
+  }
+  const text = `/* css tenant=${tenantId} store=${storeId} hash=${hash.slice(0, 8)} */\n.s-${storeId.slice(0, 6)}{color:#123}\n`;
+  res.writeHead(200, { ...headers, 'Content-Length': Buffer.byteLength(text) });
+  res.end(req.method === 'HEAD' ? undefined : text);
+}
+
 function serveData(req, res) {
   const tenant = tenantOf(req.headers);
   const key = `${tenant} ${DATA_JSON}`;
@@ -396,6 +424,10 @@ const server = http.createServer((req, res) => {
       return serveAsset(res, url.pathname);
     }
     return sendJson(res, 404, { error: 'not found' }, { 'Cache-Control': 'no-store' });
+  }
+  const cmsAsset = CMS_ASSET.exec(url.pathname);
+  if (cmsAsset) {
+    return serveCmsCss(req, res, cmsAsset);
   }
   if (url.pathname === DATA_JSON) {
     return serveData(req, res);

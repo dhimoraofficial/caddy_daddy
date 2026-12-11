@@ -539,6 +539,114 @@ async function groupPurge() {
   );
 }
 
+async function groupImmutableAssets() {
+  // Content-hashed CMS stylesheet: the one /api/ route (plus /_next/static) that the edge is allowed to store.
+  const hash = (RUN + 'ab').repeat(11).slice(0, 64); // run-unique 64 lowercase hex characters
+  const css = (store) => `/api/cms/tenant-1/${store}/css/${hash}.css`;
+  const IMMUTABLE = 'public, max-age=31536000, immutable';
+  const hits = async (path) => (await stubState()).assetHits[path] ?? 0;
+
+  const s1 = await edge(TA, css('store-1'));
+  const s2 = await edge(TA, css('store-1'));
+  check(
+    'css1',
+    cacheOf(s1).state === 'MISS' && cacheOf(s2).state === 'HIT' && s1.text === s2.text && (await hits(css('store-1'))) === 1,
+    `hashed CMS stylesheet: 1st request MISS, 2nd HIT with identical bytes, origin reached once (ttl=${cacheOf(s2).ttl})`,
+    `css states ${cacheOf(s1).state}/${cacheOf(s2).state}, identical=${s1.text === s2.text}, origin hits=${await hits(css('store-1'))}`,
+  );
+  check(
+    'css2',
+    s2.headers['cache-control'] === IMMUTABLE && !s2.headers['surrogate-key'] && s2.headers.etag === `"${hash}"` && s2.headers.vary === 'Accept-Encoding',
+    'browser copy stays immutable with its strong ETag, no Surrogate-Key leaks, Vary is only Accept-Encoding',
+    `css headers: cache-control="${s2.headers['cache-control']}" surrogate-key="${s2.headers['surrogate-key']}" etag="${s2.headers.etag}" vary="${s2.headers.vary}"`,
+  );
+  const c304 = await edge(TA, css('store-1'), { 'If-None-Match': `"${hash}"` });
+  check(
+    'css3',
+    c304.status === 304 && c304.text === '' && cacheOf(c304).state === 'HIT' && (await hits(css('store-1'))) === 1,
+    'If-None-Match with the ETag answers 304 from the edge without reaching the origin',
+    `conditional request status=${c304.status} state=${cacheOf(c304).state} origin hits=${await hits(css('store-1'))}`,
+  );
+  const other = await edge(TA, css('store-2'));
+  check(
+    'css4',
+    cacheOf(other).state === 'MISS' && other.text !== s1.text && cacheOf(await edge(TA, css('store-2'))).state === 'HIT',
+    'a different store is a different cache entry with its own bytes',
+    `store-2 state=${cacheOf(other).state} sameBodyAsStore1=${other.text === s1.text}`,
+  );
+  const otherHost = await edge(TB, css('store-1'));
+  check(
+    'css5',
+    cacheOf(otherHost).state === 'MISS',
+    'the same stylesheet URL on another host is its own entry (cache key includes the host)',
+    `other host state=${cacheOf(otherHost).state}`,
+  );
+  const withCookie = await edge(TA, css('store-1'), { Cookie: `session=${SESSION}` });
+  check(
+    'css6',
+    cacheOf(withCookie).state === 'HIT' && withCookie.headers['cache-control'] === IMMUTABLE && !withCookie.text.includes(SESSION),
+    'a request carrying cookies still gets the shared stylesheet and keeps the immutable browser Cache-Control',
+    `cookie request state=${cacheOf(withCookie).state} cache-control="${withCookie.headers['cache-control']}"`,
+  );
+  const withAuth = await edge(TA, css('store-1'), { Authorization: 'Bearer visitor' });
+  check(
+    'css7',
+    cacheOf(withAuth).state !== 'HIT' && /no-store/.test(withAuth.headers['cache-control'] ?? ''),
+    'an Authorization request bypasses the shared cache and is no-store downstream',
+    `auth request state=${cacheOf(withAuth).state} cache-control="${withAuth.headers['cache-control']}"`,
+  );
+  const decoy = `/api/cms/tenant-1/store-1/decoy/${hash}.css`;
+  const d1 = await edge(TA, decoy);
+  const d2 = await edge(TA, decoy);
+  check(
+    'css8',
+    cacheOf(d1).state !== 'HIT' && cacheOf(d2).state !== 'HIT' && (await hits(decoy)) === 2,
+    'any other /api/cms path stays uncached, even when the origin labels it immutable',
+    `decoy states ${cacheOf(d1).state}/${cacheOf(d2).state}, origin hits=${await hits(decoy)}`,
+  );
+  const badHash = await edge(TA, `/api/cms/tenant-1/store-1/css/${hash}.css/extra`);
+  const badTwice = await edge(TA, `/api/cms/tenant-1/store-1/css/${hash}.css/extra`);
+  check(
+    'css9',
+    cacheOf(badHash).state !== 'HIT' && cacheOf(badTwice).state !== 'HIT',
+    'paths that only look like the stylesheet route are not cached',
+    `look-alike states ${cacheOf(badHash).state}/${cacheOf(badTwice).state}`,
+  );
+
+  // Next.js build output: same rules.
+  const n1 = await edge(TA, '/_next/static/chunks/app.js', { Cookie: `session=${SESSION}` });
+  const n2 = await edge(TA, '/_next/static/chunks/app.js', { Cookie: `session=${SESSION}` });
+  check(
+    'css10',
+    cacheOf(n2).state === 'HIT' && n2.headers['cache-control'] === IMMUTABLE && n2.headers.vary === 'Accept-Encoding',
+    `build chunks are shared and immutable for cookie-bearing visitors too (${cacheOf(n1).state} then ${cacheOf(n2).state})`,
+    `chunk with cookie states ${cacheOf(n1).state}/${cacheOf(n2).state} cache-control="${n2.headers['cache-control']}"`,
+  );
+  const leak1 = await edge(TA, '/_next/static/chunks/cookie-probe.js');
+  const leak2 = await edge(TB, '/_next/static/chunks/cookie-probe.js');
+  check(
+    'css11',
+    cacheOf(leak1).state !== 'HIT' && cacheOf(leak2).state !== 'HIT' && /no-store/.test(leak2.headers['cache-control'] ?? '') && cookieText(leak2) !== cookieText(leak1),
+    'an asset that sets a cookie is never stored or replayed',
+    `cookie asset states ${cacheOf(leak1).state}/${cacheOf(leak2).state}`,
+  );
+}
+
+async function groupPurgeStale() {
+  // Purge means gone: an entry past its freshness (but inside Souin's 24 h storage window) must not come back.
+  await edge(TC, '/swr-probe');
+  await sleep(3000); // s-maxage=2: the stored entry is now expired but still in Redis
+  const before = await stubRenders(TC, '/swr-probe');
+  const p = await purgeTag(`page:${TC}:swr`);
+  const after = await edge(TC, '/swr-probe');
+  check(
+    'st1',
+    p.status === 204 && cacheOf(after).state === 'MISS' && renderOf(after.text) === before + 1,
+    'after a purge the old (expired) copy is gone: the next visitor gets a fresh render, never the stale copy',
+    `purge ${p.status}; next request state=${cacheOf(after).state} render=${renderOf(after.text)} (stub had ${before})`,
+  );
+}
+
 async function groupSwr() {
   const f1 = await edge(TA, '/swr-probe');
   const origin1 = await stubRenders(TA, '/swr-probe');
@@ -617,6 +725,8 @@ async function main() {
   await step('policy', groupCookiePolicy);
   await step('errors', groupErrorResponses);
   await step('e', groupPurge);
+  await step('assets', groupImmutableAssets);
+  await step('stale', groupPurgeStale);
   await step('f', groupSwr);
   await step('clean', cleanup);
   finish();
