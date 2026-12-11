@@ -1,0 +1,23 @@
+scripts/local-edge.py
+  s_0f283e3486997c::t_f0384dcaf0a6f7 1-135
+.gitignore
+  s_0f283e3486997c::t_15c2ab736bca05 18
+README.md
+  s_0f283e3486997c::t_3e5973edcdb714 124-153
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "609ff63c9e1501446f91956b260224f9f5fb0b20",
+  "prompts": {},
+  "sessions": {
+    "s_0f283e3486997c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bb4ab1ea-6744-4d0e-8804-f2472bb4ccb4",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Jamsjz <gj984233@gmail.com>"
+    }
+  }
+}
