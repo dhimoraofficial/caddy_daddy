@@ -121,3 +121,33 @@ You can also verify Caddy directly:
 curl -i http://<your-fly-app>.fly.dev/health
 # Returns HTTP 200 OK with "ok"
 ```
+
+---
+
+## Local edge rig (no cloud)
+
+`scripts/local-edge.py` builds and runs the real edge (Caddy + Souin + Redis) on this machine so cache behaviour and
+purges can be tested without Fly:
+
+```bash
+python3 scripts/local-edge.py build     # docker build of the Dockerfile -> dhimora-edge-local:latest (first time, a few minutes)
+python3 scripts/local-edge.py up        # Redis + edge; fronts the local Echo on :3000 as teamconsult.dhimora.localhost
+curl -si -H 'Host: teamconsult.dhimora.localhost' http://127.0.0.1:18080/ | grep -i cache-status
+python3 scripts/local-edge.py purge 'store:<store-id>'   # PURGE /__cache/souin with Surrogate-Key on the private port
+python3 scripts/local-edge.py warm teamconsult.dhimora.localhost / /about   # re-render pages right after a purge
+python3 scripts/local-edge.py down
+```
+
+Edge HTTP is `127.0.0.1:18080`, private purge `127.0.0.1:19001`, Souin API `127.0.0.1:12019`, Redis `127.0.0.1:16379`.
+Use `LOCAL_UPSTREAM_URL`/`LOCAL_UPSTREAM_HOST` to point at another upstream (for example
+`STUB_PORT=13937 node scripts/stub-upstream.mjs`), and `LOCAL_CADDYFILE` to compare another Caddyfile. A dev-mode Echo
+sends `Cache-Control: no-store` for pages, so page caching is best checked against a production build or the stub; the
+hashed CMS stylesheet is cacheable against dev Echo. Full regression: `python3 scripts/check-production-edge.py`
+(wait about a minute between runs: it refuses ports still in TIME_WAIT).
+
+### What the edge stores under `/api` and `/_next/static`
+
+Only content-hashed, immutable public assets are cached when they match a narrow path pattern: `/_next/static/...` and
+`/api/cms/<tenant>/<store>/css/<64-hex>[.<64-hex>...].css`. Cookies do not bypass the cache or make the browser copy
+`private, no-store` for these paths (the bytes never depend on the visitor); Authorization still does. Every other
+`/api/*` path is never stored. Purge never leaves a stale copy: the entry (including the 24 h storage window) is deleted.
