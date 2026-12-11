@@ -1,0 +1,27 @@
+scripts/stub-upstream.mjs
+  s_0f283e3486997c::t_8eb6b422d77754 23-24,271-296,428-431
+Caddyfile
+  s_0f283e3486997c::t_5cf67c61a40b24 147
+  s_0f283e3486997c::t_7fada77feedb23 26-27,79-88,125-130,148-150,154-162
+  s_0f283e3486997c::t_d3ba71b39697d8 163
+scripts/check-production-edge.py
+  s_0f283e3486997c::t_09b99092387e2d 127-135
+scripts/edge-check.mjs
+  s_0f283e3486997c::t_e3d3c3c30a24c6 542-649,728-729
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4bae1d29f5d7501edc4e73ef8810df04b6099229",
+  "prompts": {},
+  "sessions": {
+    "s_0f283e3486997c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bb4ab1ea-6744-4d0e-8804-f2472bb4ccb4",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Jamsjz <gj984233@gmail.com>"
+    }
+  }
+}
