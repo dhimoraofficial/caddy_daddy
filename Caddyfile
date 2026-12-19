@@ -1,7 +1,7 @@
 # Production and pre-production share this edge; keep their upstreams and cache entries isolated.
 {
 	# Loopback only; the private :9000 listener forwards /__cache/* here with Host localhost:2019.
-	admin localhost:2019 {
+	admin 127.0.0.1:2019 {
 		origins localhost:2019 127.0.0.1:2019
 	}
 	order request_header before cache
