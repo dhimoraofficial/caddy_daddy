@@ -1,0 +1,19 @@
+memory/rules/code-is-the-only-source-of-truth-never-read-docs-or-comments-to-learn-behavior.md
+  s_82ee5ae3f6d12f::t_438b135d63623d 1-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "874eb56a3a6132a270aed657fdcc1cacaaf7bf71",
+  "prompts": {},
+  "sessions": {
+    "s_82ee5ae3f6d12f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1d144ebf-19fb-42aa-a967-4530d34951c1",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Jamsjz <gj984233@gmail.com>"
+    }
+  }
+}
