@@ -1,0 +1,25 @@
+scripts/vps-config-check.sh
+  s_82ee5ae3f6d12f::t_5e5c7a003c794e 1-14,16,22,24-52,54-58,61,63-82,104,106-157,159-170
+  s_82ee5ae3f6d12f::t_a3a57af379d9c3 15,17-21,23
+  s_82ee5ae3f6d12f::t_c462682e5294b0 83-84
+  s_82ee5ae3f6d12f::t_adb8e19b7f06e1 105
+  s_82ee5ae3f6d12f::t_071403b529be4a 53,59-60,62
+  s_82ee5ae3f6d12f::t_4b836b5543988b 158
+  s_82ee5ae3f6d12f::t_ac8d7d09ee1b37 85-103
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9e866d71f850dffdd9f138c04eb77629b67365bc",
+  "prompts": {},
+  "sessions": {
+    "s_82ee5ae3f6d12f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1d144ebf-19fb-42aa-a967-4530d34951c1",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Jamsjz <gj984233@gmail.com>"
+    }
+  }
+}
