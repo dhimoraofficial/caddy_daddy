@@ -105,6 +105,11 @@ http:// {
 # the store lookup has no "apis" slug, so on-demand TLS would always refuse this name.
 # Caddy obtains a standard ACME certificate once apis.dhimora.com resolves to this edge.
 apis.dhimora.com {
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	}
+
 	respond /health 200 {
 		body "ok"
 	}
@@ -170,6 +175,7 @@ https:// {
 		-Via
 		-Surrogate-Key
 		-Server
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Powered-By "Dhimora Echo"
 	}
 	# Also protect downstream browser/CDN caches when the origin labels a personalized page public.
