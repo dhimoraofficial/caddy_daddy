@@ -1,0 +1,19 @@
+README.md
+  s_a6889f4951b152::t_a37fb806ed5506 1-12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "927451b936a1f640720d005bbb091889dfc18c31",
+  "prompts": {},
+  "sessions": {
+    "s_a6889f4951b152": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a292bf-2919-7640-8241-aba9f17ebb13",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Jamsjz <gj984233@gmail.com>"
+    }
+  }
+}
