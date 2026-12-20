@@ -1,0 +1,24 @@
+Caddyfile
+  s_912b08d79f3994::t_aa326d346a3c4c 61-63
+  s_912b08d79f3994::t_7a32f7dff5dcbe 46,130-137
+  s_912b08d79f3994::t_3566383572c8e0 49-60
+  s_912b08d79f3994::t_f0da18fa31bf35 42-45
+  s_912b08d79f3994::t_6f20b8386aa731 22-26
+  s_912b08d79f3994::t_19f0ca6ecc5bd4 47-48
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cc4ebd2f8c07706aec226334937b341b62bf1b4f",
+  "prompts": {},
+  "sessions": {
+    "s_912b08d79f3994": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6bf91b85ffeoizGtFBa3XTL3r",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "Jamsjz <gj984233@gmail.com>"
+    }
+  }
+}
