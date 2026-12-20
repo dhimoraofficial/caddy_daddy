@@ -1,3 +1,15 @@
+# Caddy Daddy — VPS edge and legacy Fly configuration
+
+## VPS migration operations
+
+The ops checkout owns the VPS Compose configuration (`compose/edge/compose.yaml`) and operator instructions (`docs/deploy.md`, `docs/cutover-checklist.md`). Its public edge binds ports 80/443; Valkey is private. `ops/dhimora deploy` switches backend and Echo only and does not deploy Caddy.
+
+Before production startup, review the actual edge environment: `CADDY_IMAGE`, `ASK_ENDPOINT`, `UPSTREAM_URL`, `UPSTREAM_HOST`, and certificate/cache settings. During overlap, production must retain the shared Fly certificate store; the isolated rehearsal uses separate file storage and local certificates. Do not reuse rehearsal settings for public traffic.
+
+Fly is read-only during the migration. The Fly deployment and DNS commands below are historical instructions, not steps to run for the VPS cutover. Keep current DNS records until the production stack has passed checks and cutover is explicitly approved.
+
+## Legacy Fly reference
+
 # Caddy Daddy (Reverse Proxy on Fly.io $\rightarrow$ Fly.io Upstream)
 
 Production-ready Caddy v2 reverse proxy deployed on **Fly.io** with persistent storage, proxying traffic to your **Fly.io** backend and storefront.
