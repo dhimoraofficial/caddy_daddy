@@ -1,0 +1,19 @@
+Caddyfile
+  s_4bd2a8e8458b59::t_f4fc972f0ed61c 78-97
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1529ff05d48bfb5ecc6eddbf7c7fa0a24e4787f4",
+  "prompts": {},
+  "sessions": {
+    "s_4bd2a8e8458b59": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6d01781effehUpmnXtMPeFwZf",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "Jamsjz <gj984233@gmail.com>"
+    }
+  }
+}
