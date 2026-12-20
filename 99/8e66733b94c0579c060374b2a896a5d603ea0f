@@ -1,0 +1,19 @@
+Caddyfile
+  s_912b08d79f3994::t_1f46c86d12c0a0 55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "998e66733b94c0579c060374b2a896a5d603ea0f",
+  "prompts": {},
+  "sessions": {
+    "s_912b08d79f3994": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6bf91b85ffeoizGtFBa3XTL3r",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "Jamsjz <gj984233@gmail.com>"
+    }
+  }
+}
