@@ -169,6 +169,7 @@ https:// {
 	header {
 		-Via
 		-Surrogate-Key
+		-Server
 		X-Powered-By "Dhimora Echo"
 	}
 	# Also protect downstream browser/CDN caches when the origin labels a personalized page public.
