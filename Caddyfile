@@ -52,7 +52,7 @@
 # exempt: pre-production hosts are two labels deep and resolve via the lookup proxy.
 # Everything else (single-label dhimora.com stores, custom domains) is proxied to the
 # backend ask endpoint, which stays the authority for those names.
-127.0.0.1:9001 {
+http://127.0.0.1:9001 {
 	@deepDhimoraAsk expression {http.request.uri}.matches('^/v2/store/lookup\\?domain=[^&]+\\.[^&]+\\.dhimora\\.com(&|$)') && !{http.request.uri}.matches('\\.test\\.dhimora\\.com(&|$)')
 	handle @deepDhimoraAsk {
 		respond 404
