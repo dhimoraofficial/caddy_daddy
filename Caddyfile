@@ -19,6 +19,11 @@
 		key {
 			template "edge-safe-v1-{http.request.method}-{http.request.scheme}-{http.request.host}{http.request.uri}"
 		}
+		# The Redis storage plugin passes this value verbatim to redis.Dial as the TCP
+		# address: it must be a plain host:port. A redis:// URL (scheme, credentials, db
+		# suffix) fails provisioning ("too many colons in address") and Souin silently
+		# falls back to in-process memory, which grows without bound under bot traffic.
+		# Valkey therefore runs without a password on the internal-only edge network.
 		redis {
 			url {$REDIS_URL}
 		}
@@ -34,7 +39,28 @@
 	}
 
 	on_demand_tls {
-		ask {$ASK_ENDPOINT:https://dhimora-backend.fly.dev/v2/store/lookup}
+		# Asks go to the loopback gate below, not straight to the backend: the backend
+		# lookup authorizes any host whose label before .dhimora.com is a store slug,
+		# which bot-minted deep hosts (www.www.<slug>.dhimora.com) satisfy.
+		ask http://127.0.0.1:9001/v2/store/lookup
+	}
+}
+
+# Internal on-demand TLS ask gate on loopback port 9001 (container only, never published).
+# Deep *.dhimora.com hosts (more than one label before the suffix) are refused here so no
+# certificate or cache state is ever created for bot-minted names. *.test.dhimora.com is
+# exempt: pre-production hosts are two labels deep and resolve via the lookup proxy.
+# Everything else (single-label dhimora.com stores, custom domains) is proxied to the
+# backend ask endpoint, which stays the authority for those names.
+127.0.0.1:9001 {
+	@deepDhimoraAsk expression {http.request.uri}.matches('^/v2/store/lookup\\?domain=[^&]+\\.[^&]+\\.dhimora\\.com(&|$)') && !{http.request.uri}.matches('\\.test\\.dhimora\\.com(&|$)')
+	handle @deepDhimoraAsk {
+		respond 404
+	}
+	handle {
+		# Upstream is the backend origin only; the incoming URI (/v2/store/lookup?domain=...)
+		# is passed through unchanged, so this stays in step with ASK_ENDPOINT's location.
+		reverse_proxy {$BACKEND_URL:http://backend:2000}
 	}
 }
 
@@ -99,6 +125,14 @@ apis.dhimora.com {
 https:// {
 	tls {
 		on_demand
+	}
+
+	# Defense in depth behind the ask gate: refuse deep *.dhimora.com hosts (more than
+	# one label before the suffix, e.g. www.www.<slug>.dhimora.com bot probes) before
+	# rate limiting, caching or proxying. *.test.dhimora.com is exempt (pre-production).
+	@deepDhimoraHost expression {http.request.host}.matches('^[^.]+\\.[^.]+\\.dhimora\\.com$') && !{http.request.host}.matches('\\.test\\.dhimora\\.com$')
+	handle @deepDhimoraHost {
+		respond 404
 	}
 
 	# Strip incoming browser cache-busting headers (DevTools disable cache / Ctrl+F5)
