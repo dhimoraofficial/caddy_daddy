@@ -75,6 +75,26 @@ http:// {
 	}
 }
 
+# API host: explicit site, proxied straight to the backend. No on-demand ask here:
+# the store lookup has no "apis" slug, so on-demand TLS would always refuse this name.
+# Caddy obtains a standard ACME certificate once apis.dhimora.com resolves to this edge.
+apis.dhimora.com {
+	respond /health 200 {
+		body "ok"
+	}
+
+	reverse_proxy {$BACKEND_URL:http://backend:2000} {
+		header_up Host {host}
+		header_up X-Forwarded-Proto https
+		header_up X-Real-IP {remote_host}
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}
+
 # HTTPS: On-Demand TLS for custom tenant domains and wildcard subdomains
 https:// {
 	tls {
