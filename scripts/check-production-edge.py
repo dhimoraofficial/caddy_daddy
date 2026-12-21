@@ -17,7 +17,7 @@ import uuid
 ROOT = Path(__file__).resolve().parent.parent
 IMAGE = os.environ.get("EDGE_IMAGE", "dhimora-egress-caddy-test:latest")
 CADDYFILE = Path(os.environ.get("EDGE_CONFIG", ROOT / "Caddyfile")).resolve()
-PORTS = {"edge": 18137, "http": 18138, "admin": 12137, "purge": 19000,
+PORTS = {"edge": 18137, "http": 18138, "admin": 12137, "purge": 19000, "ask": 19001,
          "redis": 16387, "production": 19387, "preprod": 19388}
 
 
@@ -59,7 +59,7 @@ def local_config(config):
     config["admin"]["listen"] = f"127.0.0.1:{PORTS['admin']}"
     config["admin"]["origins"] = [f"localhost:{PORTS['admin']}", f"127.0.0.1:{PORTS['admin']}"]
     for server in config["apps"]["http"]["servers"].values():
-        ports = {":443": PORTS["edge"], ":80": PORTS["http"], ":9000": PORTS["purge"]}
+        ports = {":443": PORTS["edge"], ":80": PORTS["http"], ":9000": PORTS["purge"], ":9001": PORTS["ask"]}
         server["listen"] = [f"127.0.0.1:{ports[address]}" for address in server["listen"]]
         server.pop("tls_connection_policies", None)
         server["automatic_https"] = {"disable": True}
@@ -94,7 +94,7 @@ def extra_checks():
                 "public HTTP still redirects storefront requests to HTTPS")
     assert_safe(request(PORTS["http"], "/health")[2] == b"ok", "public HTTP health check still works")
 
-    for host, expected in (("prod.edge.test", "sin-01"), ("store.test.dhimora.com", "sin-01-test")):
+    for host, expected in (("prod.edge.test", "sin-01"),):
         _, _, _ = request(edge, "/category/shoes", headers={"Host": host})
         _, warm_headers, _ = request(edge, "/category/shoes", headers={"Host": host})
         assert_safe("; hit;" in warm_headers.get("cache-status", ""), f"{host} has a warm page")
@@ -147,6 +147,8 @@ def extra_checks():
         for path in ("/api", "/auth", "/account", "/checkout", "/api/cart"):
             _, headers, _ = request(edge, path, headers={"Host": host})
             assert_safe("cache-status" not in headers, f"sensitive route {path} bypasses cache entirely")
+    _, headers, _ = request(edge, "/category/shoes", headers={"Host": "store.test.dhimora.com"})
+    assert_safe(headers.get("x-dhimora-edge") == "sin-01-test", "store.test.dhimora.com uses its own upstream route")
     for host, port in (("prod.edge.test", PORTS["production"]), ("store.test.dhimora.com", PORTS["preprod"])):
         _, _, body = request(port, "/__control/state")
         state = json.loads(body)
@@ -157,6 +159,28 @@ def extra_checks():
     status, _, _ = request(PORTS["purge"], "/__cache/souin/", "PURGE", {"Surrogate-Key": "store:purge.edge.test"})
     _, headers, _ = request(edge, "/", headers={"Host": "purge.edge.test"})
     assert_safe(status == 204 and "fwd=uri-miss" in headers.get("cache-status", ""), "private tag purge evicts the page")
+
+
+
+def preprod_checks():
+    """Pre-production (*.test.dhimora.com) is served through this edge but never cached: the Fly test app cannot
+    reach the private purge listener, so a cached test page would stay stale after an edit."""
+    edge, host, path = PORTS["edge"], "nocache.test.dhimora.com", "/category/shoes"
+
+    def renders():
+        state = json.loads(request(PORTS["preprod"], "/__control/state")[2])
+        return sum(count for key, count in state["renders"].items() if key.startswith(host + " "))
+
+    before = renders()
+    responses = [request(edge, path, headers={"Host": host}) for _ in range(3)]
+    for status, headers, _ in responses:
+        assert_safe(status == 200 and "hit" not in headers.get("cache-status", ""), f"{host} is never served from cache")
+        assert_safe(headers.get("x-dhimora-edge") == "sin-01-test", f"{host} still goes to the pre-production upstream")
+    assert_safe(renders() - before == 3, f"every request for {host} reaches the test app")
+    _, _, body = request(edge, path, headers={"Host": host, "Cookie": "_ga=GA1.3.visitor"})
+    assert_safe(b"visitor" in body, f"{host} passes cookies to the test app untouched")
+    status, _, _ = request(edge, "/__cache/souin/", "PURGE", {"Host": host, "X-Forwarded-For": "127.0.0.1"})
+    assert_safe(status == 403, f"{host} still cannot reach the cache API")
 
 
 def main():
@@ -198,13 +222,15 @@ def main():
                 f"{directory / 'caddy.json'}:/etc/caddy/test.json:ro", IMAGE, "caddy", "run", "--config", "/etc/caddy/test.json", capture_output=True)
             wait_ready(PORTS["edge"], "/health")
             # Existing branch suite now runs the actual production routes, not a divergent Caddyfile.local.
-            for label, suffix in (("production", "edge.test"), ("preprod", "test.dhimora.com")):
+            # Pre-production is never cached (preprod_checks), so the page/cache suite runs for production only.
+            for label, suffix in (("production", "edge.test"),):
                 run("node", str(ROOT / "scripts/edge-check.mjs"), env={**os.environ,
                     "EDGE_TEST_HOST_SUFFIX": suffix,
                     "EDGE_URL": f"http://127.0.0.1:{PORTS['edge']}",
                     "EDGE_ADMIN_URL": f"http://127.0.0.1:{PORTS['admin']}",
                     "STUB_URL": f"http://127.0.0.1:{PORTS[label]}"})
             extra_checks()
+            preprod_checks()
             print("Production edge regression checks passed.", flush=True)
         except Exception:
             if len(containers) > 1:

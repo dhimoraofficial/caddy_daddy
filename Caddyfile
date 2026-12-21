@@ -198,7 +198,10 @@ https:// {
 	# session pattern here, in @withSession, and in the storefront's isPersonalized check.
 	# AI agents asking for a page as Markdown (Accept: text/markdown) bypass the cache: the key has no Accept, so a
 	# cached HTML page would answer them, and the storefront answers them at the page URL with private, no-store.
+	# Pre-production (*.test.dhimora.com) is never cached: the Fly test app cannot reach the private purge listener,
+	# so a stored test page would stay stale after an edit. Its requests go to the test app unchanged, cookies too.
 	@anonymous {
+		not host *.test.dhimora.com
 		not header_regexp Cookie (^|;\s*)(__Secure-|__Host-)?(__drk__session_token|next-auth\.session-token)(\.\d+)?=
 		header !Authorization
 		not header Accept *text/markdown*
