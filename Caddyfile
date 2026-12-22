@@ -4,6 +4,30 @@
 	admin 127.0.0.1:2019 {
 		origins localhost:2019 127.0.0.1:2019
 	}
+
+	# Visitors reach this edge through HAProxy, which puts the visitor's address in a PROXY protocol header. Without it
+	# every visitor would share HAProxy's address, and so one rate limit. The header counts only from private (Docker
+	# network) addresses, and it is optional, so the same image also works with ports published directly.
+	servers :80 {
+		listener_wrappers {
+			proxy_protocol {
+				timeout 5s
+				allow 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
+			}
+		}
+	}
+	servers :443 {
+		listener_wrappers {
+			proxy_protocol {
+				timeout 5s
+				allow 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
+			}
+			tls
+		}
+		# HAProxy passes TCP only, so HTTP/3 (UDP) is not offered.
+		protocols h1 h2
+	}
+
 	order request_header before cache
 	order cache before rewrite
 	order rate_limit before basicauth
