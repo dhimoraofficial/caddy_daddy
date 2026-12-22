@@ -32,11 +32,9 @@
 	order cache before rewrite
 	order rate_limit before basicauth
 
-	storage redis {
-		address "{$REDIS_HOST}"
-		password "{$REDIS_PASSWORD}"
-		key_prefix "caddy:tls"
-	}
+	# Certificates live on disk, in a volume both Caddy slots mount. Not in Valkey: that is a cache which deletes entries
+	# when it is full, and each lost certificate has to be requested again within Let's Encrypt's weekly limit.
+	storage file_system /certs
 
 	cache {
 		# Do not reuse entries created before cookie/response/Vary safety guards.
