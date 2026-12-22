@@ -57,6 +57,24 @@ http://127.0.0.1:9001 {
 	handle @deepDhimoraAsk {
 		respond 404
 	}
+
+	# www.<custom domain>: allowed when the www name is itself a store domain, otherwise when the
+	# bare domain is one (the HTTPS site then redirects www to it). Never applies to dhimora.com names.
+	@wwwAsk {
+		path /v2/store/lookup
+		vars_regexp www {query.domain} (?i)^www\.(.+)$
+		not vars_regexp {query.domain} (?i)(^|\.)dhimora\.com$
+	}
+	handle @wwwAsk {
+		reverse_proxy {$BACKEND_URL:http://backend:2000} {
+			@unknownStore status 404
+			handle_response @unknownStore {
+				rewrite * /v2/store/lookup?domain={re.www.1}
+				reverse_proxy {$BACKEND_URL:http://backend:2000}
+			}
+		}
+	}
+
 	handle {
 		# Upstream is the backend origin only; the incoming URI (/v2/store/lookup?domain=...)
 		# is passed through unchanged, so this stays in step with ASK_ENDPOINT's location.
@@ -210,6 +228,28 @@ https:// {
 	}
 	cache @anonymous
 	request_header @anonymous -Cookie
+
+	# www.<custom domain> redirects to the bare domain, unless the www name is itself the registered store domain:
+	# only a 404 from the store lookup redirects, any other answer continues to the storefront below. This runs
+	# behind the page cache, so cached pages of a www-registered store cost no lookup; the redirect is never stored.
+	@www {
+		vars_regexp www {host} (?i)^www\.(.+)$
+		not vars_regexp {host} (?i)(^|\.)dhimora\.com$
+	}
+	reverse_proxy @www {$BACKEND_URL:http://backend:2000} {
+		method GET
+		rewrite /v2/store/lookup?domain={host}
+
+		@unknownStore status 404
+		handle_response @unknownStore {
+			header Cache-Control "no-store"
+			redir https://{re.www.1}{uri} permanent
+		}
+		handle_response {
+			# Registered www store: fall through to the storefront.
+			vars www_store true
+		}
+	}
 
 	# Pre-production edge routing for *.test.dhimora.com
 	@preprod host *.test.dhimora.com

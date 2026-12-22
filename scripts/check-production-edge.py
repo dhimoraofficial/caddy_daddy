@@ -5,20 +5,25 @@ Requires Docker, Node 20+, and the existing custom Caddy image (EDGE_IMAGE).
 No Fly access, shared Redis database, or TLS certificate issuance is involved.
 """
 import http.client
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
 import socket
 import subprocess
 import tempfile
+import threading
 import time
+from urllib.parse import parse_qs, urlsplit
 import uuid
 
 ROOT = Path(__file__).resolve().parent.parent
 IMAGE = os.environ.get("EDGE_IMAGE", "dhimora-egress-caddy-test:latest")
 CADDYFILE = Path(os.environ.get("EDGE_CONFIG", ROOT / "Caddyfile")).resolve()
 PORTS = {"edge": 18137, "http": 18138, "admin": 12137, "purge": 19000, "ask": 19001,
-         "redis": 16387, "production": 19387, "preprod": 19388}
+         "redis": 16387, "production": 19387, "preprod": 19388, "backend": 19389}
+# Store domains the stub backend knows: one bare custom domain, one registered with its www.
+STORE_DOMAINS = {"bare.example", "www.wwwstore.example"}
 
 
 def run(*args, **kwargs):
@@ -183,6 +188,39 @@ def preprod_checks():
     assert_safe(status == 403, f"{host} still cannot reach the cache API")
 
 
+class StubBackend(BaseHTTPRequestHandler):
+    """Store lookup by exact domain, as the backend does it."""
+
+    def do_GET(self):
+        url = urlsplit(self.path)
+        known = url.path == "/v2/store/lookup" and parse_qs(url.query).get("domain", [""])[0] in STORE_DOMAINS
+        self.send_response(200 if known else 404)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def log_message(self, *args):
+        pass
+
+
+def www_checks():
+    for domain, expected in (("bare.example", 200), ("www.bare.example", 200), ("www.wwwstore.example", 200),
+                             ("www.unknown.example", 404), ("www.dhimora.com", 404), ("www.shop.dhimora.com", 404)):
+        status, _, _ = request(PORTS["ask"], f"/v2/store/lookup?domain={domain}", headers={"Host": "127.0.0.1"})
+        assert_safe(status == expected, f"TLS ask for {domain} answers {expected}")
+    edge = PORTS["edge"]
+    for method in ("GET", "GET", "HEAD", "POST"):
+        status, headers, _ = request(edge, "/category/shoes?x=1", method, {"Host": "www.bare.example"})
+        assert_safe(status == 301 and headers.get("location") == "https://bare.example/category/shoes?x=1",
+                    f"{method} www.bare.example redirects to the bare domain with path and query")
+        assert_safe("hit" not in headers.get("cache-status", ""), "www redirect is not stored in the cache")
+    for host in ("bare.example", "www.wwwstore.example"):
+        status, headers, body = request(edge, "/category/shoes", headers={"Host": host})
+        assert_safe(status == 200 and len(body) > 0 and headers.get("x-dhimora-edge") == "sin-01",
+                    f"{host} is served, not redirected")
+        _, headers, _ = request(edge, "/category/shoes", headers={"Host": host})
+        assert_safe("; hit;" in headers.get("cache-status", ""), f"{host} pages are still cached")
+
+
 def main():
     # Fail before starting anything if a fixed loopback port belongs to another local stack.
     for port in PORTS.values():
@@ -190,6 +228,8 @@ def main():
             sock.bind(("127.0.0.1", port))
     name = "caddy-review-" + uuid.uuid4().hex[:10]
     processes, containers = [], []
+    backend = ThreadingHTTPServer(("127.0.0.1", PORTS["backend"]), StubBackend)
+    threading.Thread(target=backend.serve_forever, daemon=True).start()
     with tempfile.TemporaryDirectory(prefix="caddy-review-") as directory:
         directory = Path(directory)
         try:
@@ -199,6 +239,7 @@ def main():
                 "REDIS_URL": f"127.0.0.1:{PORTS['redis']}",
                 "UPSTREAM_URL": f"http://127.0.0.1:{PORTS['production']}",
                 "UPSTREAM_HOST": f"127.0.0.1:{PORTS['production']}",
+                "BACKEND_URL": f"http://127.0.0.1:{PORTS['backend']}",
                 "PREPROD_UPSTREAM_URL": f"http://127.0.0.1:{PORTS['preprod']}",
                 "PREPROD_UPSTREAM_HOST": f"127.0.0.1:{PORTS['preprod']}",
             }.items():
@@ -231,12 +272,14 @@ def main():
                     "STUB_URL": f"http://127.0.0.1:{PORTS[label]}"})
             extra_checks()
             preprod_checks()
+            www_checks()
             print("Production edge regression checks passed.", flush=True)
         except Exception:
             if len(containers) > 1:
                 subprocess.run(["docker", "logs", "--tail", "35", containers[-1]], check=False)
             raise
         finally:
+            backend.shutdown()
             for container in reversed(containers):
                 subprocess.run(["docker", "rm", "-f", container], capture_output=True)
             for process in processes:
