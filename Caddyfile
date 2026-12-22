@@ -72,12 +72,12 @@
 
 # Internal on-demand TLS ask gate on loopback port 9001 (container only, never published).
 # Deep *.dhimora.com hosts (more than one label before the suffix) are refused here so no
-# certificate or cache state is ever created for bot-minted names. *.test.dhimora.com is
-# exempt: pre-production hosts are two labels deep and resolve via the lookup proxy.
+# certificate or cache state is ever created for bot-minted names. <store>.test.dhimora.com is
+# exempt: pre-production hosts resolve via the lookup proxy. Only that one label is: bots also mint names in front of it.
 # Everything else (single-label dhimora.com stores, custom domains) is proxied to the
 # backend ask endpoint, which stays the authority for those names.
 http://127.0.0.1:9001 {
-	@deepDhimoraAsk expression {http.request.uri}.matches('^/v2/store/lookup\\?domain=[^&]+\\.[^&]+\\.dhimora\\.com(&|$)') && !{http.request.uri}.matches('\\.test\\.dhimora\\.com(&|$)')
+	@deepDhimoraAsk expression {http.request.uri}.matches('^/v2/store/lookup\\?domain=[^&]+\\.[^&]+\\.dhimora\\.com(&|$)') && !{http.request.uri}.matches('^/v2/store/lookup\\?domain=[^.&]+\\.test\\.dhimora\\.com(&|$)')
 	handle @deepDhimoraAsk {
 		respond 404
 	}
@@ -176,8 +176,8 @@ https:// {
 
 	# Defense in depth behind the ask gate: refuse deep *.dhimora.com hosts (more than
 	# one label before the suffix, e.g. www.www.<slug>.dhimora.com bot probes) before
-	# rate limiting, caching or proxying. *.test.dhimora.com is exempt (pre-production).
-	@deepDhimoraHost expression {http.request.host}.matches('^[^.]+\\.[^.]+\\.dhimora\\.com$') && !{http.request.host}.matches('\\.test\\.dhimora\\.com$')
+	# rate limiting, caching or proxying. <store>.test.dhimora.com is exempt (pre-production).
+	@deepDhimoraHost expression {http.request.host}.matches('^([^.]+\\.){2,}dhimora\\.com$') && !{http.request.host}.matches('^[^.]+\\.test\\.dhimora\\.com$')
 	handle @deepDhimoraHost {
 		respond 404
 	}

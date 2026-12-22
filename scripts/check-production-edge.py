@@ -193,7 +193,10 @@ class StubBackend(BaseHTTPRequestHandler):
 
     def do_GET(self):
         url = urlsplit(self.path)
-        known = url.path == "/v2/store/lookup" and parse_qs(url.query).get("domain", [""])[0] in STORE_DOMAINS
+        domain = parse_qs(url.query).get("domain", [""])[0]
+        # Like the backend, any name whose label before the platform suffix is a store slug counts as that store.
+        platform = domain.removesuffix(".dhimora.com").removesuffix(".test").split(".")[-1] == "shop"
+        known = url.path == "/v2/store/lookup" and (domain in STORE_DOMAINS or platform)
         self.send_response(200 if known else 404)
         self.send_header("Content-Length", "0")
         self.end_headers()
@@ -219,6 +222,21 @@ def www_checks():
                     f"{host} is served, not redirected")
         _, headers, _ = request(edge, "/category/shoes", headers={"Host": host})
         assert_safe("; hit;" in headers.get("cache-status", ""), f"{host} pages are still cached")
+
+
+def junk_host_checks():
+    """Bots prefix store names with invented labels. Each name that passes the ask costs one certificate."""
+    for domain, expected in (("shop.dhimora.com", 200), ("shop.test.dhimora.com", 200), ("unknown.test.dhimora.com", 404),
+                             ("www.www.shop.dhimora.com", 404), ("www.shop.test.dhimora.com", 404),
+                             ("www.www.www.shop.test.dhimora.com", 404), ("notexistswww.www.shop.test.dhimora.com", 404),
+                             ("a.test.dhimora.com.shop.dhimora.com", 404)):
+        status, _, _ = request(PORTS["ask"], f"/v2/store/lookup?domain={domain}", headers={"Host": "127.0.0.1"})
+        assert_safe(status == expected, f"TLS ask for {domain} answers {expected}")
+    for host, expected in (("shop.dhimora.com", 200), ("shop.test.dhimora.com", 200), ("www.shop.dhimora.com", 404),
+                           ("www.www.shop.dhimora.com", 404), ("www.shop.test.dhimora.com", 404),
+                           ("www.www.shop.test.dhimora.com", 404)):
+        status, _, _ = request(PORTS["edge"], "/category/shoes", headers={"Host": host})
+        assert_safe(status == expected, f"a page request for {host} answers {expected}")
 
 
 def main():
@@ -273,6 +291,7 @@ def main():
             extra_checks()
             preprod_checks()
             www_checks()
+            junk_host_checks()
             print("Production edge regression checks passed.", flush=True)
         except Exception:
             if len(containers) > 1:
